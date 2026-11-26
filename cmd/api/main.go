@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log"
 	"net/http"
@@ -11,11 +12,26 @@ import (
 	"time"
 
 	"github.com/zeeshanshaikh7/storefront/internal/config"
+	"github.com/zeeshanshaikh7/storefront/internal/db"
 )
 
 func healthz(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("ok"))
+}
+
+func readyz(conn *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+
+		if err := conn.PingContext(ctx); err != nil {
+			log.Println("readyz: db ping failed:", err)
+			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Write([]byte("OK"))
+	}
 }
 
 func main() {
@@ -31,12 +47,20 @@ func run() error {
 		return fmt.Errorf("config: %w", err)
 	}
 
+	conn, err := db.Connect(cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("db: %w", err)
+	}
+	defer conn.Close()
+	log.Println("database connected")
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
 
 	defer stop()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
+	mux.HandleFunc("GET /readyz", readyz(conn))
 
 	srv := &http.Server{
 		Addr:    ":" + cfg.Port,
@@ -46,7 +70,7 @@ func run() error {
 	errCh := make(chan error, 1)
 
 	go func() {
-		log.Println("server running on :8080")
+		log.Println("server running on :" + cfg.Port)
 		errCh <- srv.ListenAndServe()
 	}()
 

@@ -10,8 +10,9 @@ import (
 )
 
 type Config struct {
-	Port string
-	Env  string
+	Port        string
+	Env         string
+	DatabaseURL string
 }
 
 func Load() (*Config, error) {
@@ -29,8 +30,14 @@ func Load() (*Config, error) {
 		return nil, errors.New("ENV is required")
 	}
 
+	databaseUrl := os.Getenv("DATABASE_URL")
+	if databaseUrl == "" {
+		return nil, errors.New("DATABASE_URL is required")
+	}
+
 	return &Config{
-		Port: port,
-		Env:  env,
+		Port:        port,
+		Env:         env,
+		DatabaseURL: databaseUrl,
 	}, nil
 }
