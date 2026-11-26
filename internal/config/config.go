@@ -1,0 +1,36 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+
+	"github.com/joho/godotenv"
+)
+
+type Config struct {
+	Port string
+	Env  string
+}
+
+func Load() (*Config, error) {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("load .env: %w", err)
+	}
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		return nil, errors.New("PORT is required")
+	}
+
+	env := os.Getenv("ENV")
+	if env == "" {
+		return nil, errors.New("ENV is required")
+	}
+
+	return &Config{
+		Port: port,
+		Env:  env,
+	}, nil
+}
