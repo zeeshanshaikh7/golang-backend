@@ -21,6 +21,9 @@ func (req createProductRequest) Validate() error {
 	if strings.TrimSpace(req.Name) == "" {
 		return errors.New("name is required")
 	}
+	if strings.TrimSpace(req.Description) == "" {
+		return errors.New("description is required")
+	}
 	if req.Price <= 0 {
 		return errors.New("price must be greater than 0")
 	}
