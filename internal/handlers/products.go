@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 )
 
@@ -74,4 +75,33 @@ func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	// 5. Respond 201 Created with the full product.
 	writeJSON(w, http.StatusCreated, p)
+}
+
+func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
+	// 1. read the id from the URL
+	id := r.PathValue("id")
+
+	// 2. not a valid UUID?        → 400
+	_, err := uuid.Parse(id)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid Product id")
+		return
+	}
+
+	// 3. load it from the store
+	//      store.ErrNotFound      → 404
+	//      any other error        → log + 500
+	p, err := h.store.GetByID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "product not found")
+			return
+		}
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	// 4. success                  → 200 + product JSON
+	writeJSON(w, http.StatusOK, p)
 }

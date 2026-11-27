@@ -67,6 +67,7 @@ func run() error {
 	// PRODUCT ENDPOINTS
 	products := handlers.NewProductHandler(store.NewProductStore(conn))
 	mux.HandleFunc("POST /products", products.Create)
+	mux.HandleFunc("GET /products/{id}", products.Get)
 
 	srv := &http.Server{
 		Addr:    ":" + cfg.Port,
