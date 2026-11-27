@@ -1,0 +1,74 @@
+package handlers
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"strings"
+
+	"github.com/zeeshanshaikh7/storefront/internal/store"
+)
+
+type createProductRequest struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Price       int64  `json:"price"`
+	Stock       int    `json:"stock"`
+}
+
+func (req createProductRequest) Validate() error {
+	if strings.TrimSpace(req.Name) == "" {
+		return errors.New("name is required")
+	}
+	if req.Price <= 0 {
+		return errors.New("price must be greater than 0")
+	}
+	if req.Stock < 0 {
+		return errors.New("stock cannot be negative")
+	}
+	return nil
+}
+
+type ProductHandler struct {
+	store *store.ProductStore
+}
+
+func NewProductHandler(store *store.ProductStore) *ProductHandler {
+	return &ProductHandler{store: store}
+}
+
+func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
+	// 1. Decode the JSON body. Limit it to 1 MB so nobody can send a huge body.
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+
+	var req createProductRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	// 2. Validate.
+	if err := req.Validate(); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// 3. Copy only the allowed fields into a store.Product.
+	p := store.Product{
+		Name:        strings.TrimSpace(req.Name),
+		Description: req.Description,
+		Price:       req.Price,
+		Stock:       req.Stock,
+	}
+
+	// 4. Save it. Create fills in p.ID, p.IsActive and the timestamps.
+	if err := h.store.Create(r.Context(), &p); err != nil {
+		log.Println(err)                                                // the real error goes to our logs...
+		writeError(w, http.StatusInternalServerError, "internal error") // ...not to the client
+		return
+	}
+
+	// 5. Respond 201 Created with the full product.
+	writeJSON(w, http.StatusCreated, p)
+}

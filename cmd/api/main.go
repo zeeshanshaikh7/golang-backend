@@ -13,6 +13,8 @@ import (
 
 	"github.com/zeeshanshaikh7/storefront/internal/config"
 	"github.com/zeeshanshaikh7/storefront/internal/db"
+	"github.com/zeeshanshaikh7/storefront/internal/handlers"
+	"github.com/zeeshanshaikh7/storefront/internal/store"
 )
 
 func healthz(w http.ResponseWriter, r *http.Request) {
@@ -61,6 +63,10 @@ func run() error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.HandleFunc("GET /readyz", readyz(conn))
+
+	// PRODUCT ENDPOINTS
+	products := handlers.NewProductHandler(store.NewProductStore(conn))
+	mux.HandleFunc("POST /products", products.Create)
 
 	srv := &http.Server{
 		Addr:    ":" + cfg.Port,
