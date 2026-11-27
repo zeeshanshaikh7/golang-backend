@@ -57,3 +57,28 @@ func (s *ProductStore) GetByID(ctx context.Context, id string) (*Product, error)
 
 	return &p, nil
 }
+
+func (s *ProductStore) List(ctx context.Context) ([]Product, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name,description, price,stock,is_active,created_at,updated_at FROM products ORDER BY created_at DESC`)
+
+	if err != nil {
+		return nil, fmt.Errorf("list products: %w", err)
+	}
+	defer rows.Close()
+
+	products := []Product{}
+
+	for rows.Next() {
+		var p Product
+		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.Price, &p.Stock, &p.IsActive, &p.CreatedAt, &p.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("list products: %w", err)
+		}
+		products = append(products, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list products: %w", err)
+	}
+
+	return products, nil
+
+}

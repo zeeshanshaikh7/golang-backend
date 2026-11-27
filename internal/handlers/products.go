@@ -105,3 +105,15 @@ func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// 4. success                  → 200 + product JSON
 	writeJSON(w, http.StatusOK, p)
 }
+
+func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
+	products, err := h.store.List(r.Context())
+
+	if err != nil {
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, products)
+}
