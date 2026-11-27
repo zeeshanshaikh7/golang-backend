@@ -3,9 +3,12 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
+
+var ErrNotFound = errors.New("not found")
 
 type Product struct {
 	ID          string    `json:"id"`
@@ -36,4 +39,21 @@ func (s *ProductStore) Create(ctx context.Context, p *Product) error {
 	}
 
 	return nil
+}
+
+func (s *ProductStore) GetByID(ctx context.Context, id string) (*Product, error) {
+	row := s.db.QueryRowContext(ctx, `SELECT id, name,description, price,stock,is_active,created_at,updated_at FROM products WHERE id = $1;`, id)
+
+	var p Product
+
+	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.Price, &p.Stock, &p.IsActive, &p.CreatedAt, &p.UpdatedAt)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get product: %w", err)
+	}
+
+	return &p, nil
 }
