@@ -69,6 +69,7 @@ func run() error {
 	mux.HandleFunc("POST /products", products.Create)
 	mux.HandleFunc("GET /products/{id}", products.Get)
 	mux.HandleFunc("GET /products", products.List)
+	mux.HandleFunc("PATCH /products/{id}", products.Update)
 
 	srv := &http.Server{
 		Addr:    ":" + cfg.Port,

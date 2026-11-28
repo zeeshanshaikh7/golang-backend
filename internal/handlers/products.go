@@ -18,6 +18,13 @@ type createProductRequest struct {
 	Stock       int    `json:"stock"`
 }
 
+type updateProductRequest struct {
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	Price       *int64  `json:"price"`
+	Stock       *int    `json:"stock"`
+}
+
 func (req createProductRequest) Validate() error {
 	if strings.TrimSpace(req.Name) == "" {
 		return errors.New("name is required")
@@ -116,4 +123,75 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, products)
+}
+
+func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
+	// 1. id from URL, uuid.Parse            → 400          (copy from Get)
+	id := r.PathValue("id")
+	_, err := uuid.Parse(id)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid Product id")
+		return
+	}
+
+	// 2. MaxBytesReader + decode body       → 400          (copy from Create, but updateProductRequest)
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+
+	var req updateProductRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	// 3. p, err := h.store.GetByID(...)     → 404 / 500    (copy from Get)
+	p, err := h.store.GetByID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "product not found")
+			return
+		}
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	// 4. apply the fields that were sent                   (new, below)
+	if req.Name != nil {
+		p.Name = strings.TrimSpace(*req.Name)
+	}
+	if req.Description != nil {
+		p.Description = *req.Description
+	}
+	if req.Price != nil {
+		p.Price = *req.Price
+	}
+	if req.Stock != nil {
+		p.Stock = *req.Stock
+	}
+
+	// 5. validate the result                → 400          (new, below)
+	check := createProductRequest{
+		Name:        p.Name,
+		Description: p.Description,
+		Price:       p.Price,
+		Stock:       p.Stock,
+	}
+	if err := check.Validate(); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// 6. h.store.Update(r.Context(), p)     → 404 / 500
+	if err := h.store.Update(r.Context(), p); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "product not found")
+			return
+		}
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	// 7. writeJSON(w, http.StatusOK, p)
+	writeJSON(w, http.StatusOK, p)
 }

@@ -82,3 +82,22 @@ func (s *ProductStore) List(ctx context.Context) ([]Product, error) {
 	return products, nil
 
 }
+
+func (s *ProductStore) Update(ctx context.Context, p *Product) error {
+	row := s.db.QueryRowContext(ctx, `
+	UPDATE products
+	SET name = $1, description = $2, price = $3, stock = $4, updated_at = now()
+	WHERE id = $5
+	RETURNING updated_at`, p.Name, p.Description, p.Price, p.Stock, p.ID)
+
+	err := row.Scan(&p.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+
+	if err != nil {
+		return fmt.Errorf("update product: %w", err)
+	}
+
+	return nil
+}
