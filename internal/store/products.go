@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-var ErrNotFound = errors.New("not found")
-
 type Product struct {
 	ID          string    `json:"id"`
 	Name        string    `json:"name"`
