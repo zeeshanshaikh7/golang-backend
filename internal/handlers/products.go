@@ -130,7 +130,7 @@ func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	_, err := uuid.Parse(id)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid Product id")
+		writeError(w, http.StatusBadRequest, "invalid product id")
 		return
 	}
 
