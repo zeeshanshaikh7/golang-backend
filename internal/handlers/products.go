@@ -188,10 +188,38 @@ func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		log.Println(err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	// 7. writeJSON(w, http.StatusOK, p)
 	writeJSON(w, http.StatusOK, p)
+}
+
+func (h *ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	// 1. id from URL, uuid.Parse        → 400
+	id := r.PathValue("id")
+
+	_, err := uuid.Parse(id)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid product id")
+		return
+	}
+
+	// 2. h.store.Delete(r.Context(), id)
+	err = h.store.Delete(r.Context(), id)
+	if err != nil {
+		//      store.ErrNotFound           → 404
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "product not found")
+			return
+		}
+		//      other error                 → log + 500
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	// 3. w.WriteHeader(http.StatusNoContent)   ← 204, no body, no writeJSON
+	w.WriteHeader(http.StatusNoContent)
 }
