@@ -64,8 +64,11 @@ func run() error {
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.HandleFunc("GET /readyz", readyz(conn))
 
+	// STORES
+	productStore := store.NewProductStore(conn)
+
 	// PRODUCT ENDPOINTS
-	products := handlers.NewProductHandler(store.NewProductStore(conn))
+	products := handlers.NewProductHandler(productStore)
 	mux.HandleFunc("POST /products", products.Create)
 	mux.HandleFunc("GET /products/{id}", products.Get)
 	mux.HandleFunc("GET /products", products.List)
