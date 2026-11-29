@@ -66,6 +66,7 @@ func run() error {
 
 	// STORES
 	productStore := store.NewProductStore(conn)
+	userStore := store.NewUserStore(conn)
 
 	// PRODUCT ENDPOINTS
 	products := handlers.NewProductHandler(productStore)
@@ -75,9 +76,14 @@ func run() error {
 	mux.HandleFunc("PATCH /products/{id}", products.Update)
 	mux.HandleFunc("DELETE /products/{id}", products.Delete)
 
+	// AUTH ENDPOINTS
+	auth := handlers.NewAuthHandler(userStore)
+	mux.HandleFunc("POST /auth/signup", auth.Signup)
+
 	srv := &http.Server{
-		Addr:    ":" + cfg.Port,
-		Handler: mux,
+		Addr:              ":" + cfg.Port,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	errCh := make(chan error, 1)

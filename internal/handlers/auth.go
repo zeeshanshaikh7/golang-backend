@@ -1,0 +1,102 @@
+package handlers
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"net/mail"
+	"strings"
+
+	"github.com/zeeshanshaikh7/storefront/internal/store"
+	"golang.org/x/crypto/bcrypt"
+)
+
+type AuthHandler struct {
+	store *store.UserStore
+}
+
+func NewAuthHandler(store *store.UserStore) *AuthHandler {
+	return &AuthHandler{store: store}
+}
+
+type signupRequest struct {
+	Email     string `json:"email"`
+	Password  string `json:"password"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+}
+
+func (req signupRequest) validate() error {
+	addr, err := mail.ParseAddress(req.Email)
+	if err != nil || addr.Address != req.Email {
+		return errors.New("invalid email")
+	}
+	if len(req.Password) < 8 {
+		return errors.New("password must be at least 8 characters")
+	}
+	if len(req.Password) > 72 {
+		return errors.New("password must be at most 72 characters")
+	}
+	if req.FirstName == "" {
+		return errors.New("first name is required")
+	}
+	if req.LastName == "" {
+		return errors.New("last name is required")
+	}
+	return nil
+}
+
+func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
+	// 1. MaxBytesReader + decode signupRequest          → 400
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+
+	var req signupRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	// 2. normalize email, Validate()                    → 400
+	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	req.FirstName = strings.TrimSpace(req.FirstName)
+	req.LastName = strings.TrimSpace(req.LastName)
+
+	if err := req.validate(); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// 3. hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	//      err → log + 500
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		log.Println("hash password:", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	// 4. u := store.User{Email: ..., PasswordHash: string(hash), FirstName: ..., LastName: ...}
+	u := store.User{
+		Email:        req.Email,
+		PasswordHash: string(hash),
+		FirstName:    req.FirstName,
+		LastName:     req.LastName,
+	}
+
+	// 5. h.users.Create(r.Context(), &u)
+	//      store.ErrEmailTaken → 409 "email already registered"
+	//      other error         → log + 500
+	if err := h.store.Create(r.Context(), &u); err != nil {
+		if errors.Is(err, store.ErrEmailTaken) {
+			writeError(w, http.StatusConflict, store.ErrEmailTaken.Error())
+			return
+		}
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	// 6. writeJSON(w, http.StatusCreated, u)            (the hash is hidden by json:"-")
+	writeJSON(w, http.StatusCreated, u)
+}
