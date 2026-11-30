@@ -13,11 +13,11 @@ import (
 )
 
 type AuthHandler struct {
-	store *store.UserStore
+	users *store.UserStore
 }
 
 func NewAuthHandler(store *store.UserStore) *AuthHandler {
-	return &AuthHandler{store: store}
+	return &AuthHandler{users: store}
 }
 
 type signupRequest struct {
@@ -72,7 +72,7 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		log.Println("hash password:", err)
-		writeError(w, http.StatusInternalServerError, "internal server error")
+		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
@@ -87,7 +87,7 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	// 5. h.users.Create(r.Context(), &u)
 	//      store.ErrEmailTaken → 409 "email already registered"
 	//      other error         → log + 500
-	if err := h.store.Create(r.Context(), &u); err != nil {
+	if err := h.users.Create(r.Context(), &u); err != nil {
 		if errors.Is(err, store.ErrEmailTaken) {
 			writeError(w, http.StatusConflict, store.ErrEmailTaken.Error())
 			return
