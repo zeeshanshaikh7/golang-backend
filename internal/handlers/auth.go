@@ -7,17 +7,25 @@ import (
 	"net/http"
 	"net/mail"
 	"strings"
+	"time"
 
+	"github.com/zeeshanshaikh7/storefront/internal/auth"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type AuthHandler struct {
-	users *store.UserStore
+	users     *store.UserStore
+	jwtSecret []byte
+	tokenTTL  time.Duration
 }
 
-func NewAuthHandler(store *store.UserStore) *AuthHandler {
-	return &AuthHandler{users: store}
+func NewAuthHandler(store *store.UserStore, jwtSecret []byte, tokenTTL time.Duration) *AuthHandler {
+	return &AuthHandler{
+		users:     store,
+		jwtSecret: jwtSecret,
+		tokenTTL:  tokenTTL,
+	}
 }
 
 type signupRequest struct {
@@ -152,5 +160,15 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, u)
+	token, err := auth.IssueToken(u.ID, u.Role, h.jwtSecret, h.tokenTTL)
+	if err != nil {
+		log.Println("issue token:", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"token": token,
+		"user":  u,
+	})
 }

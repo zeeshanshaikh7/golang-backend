@@ -36,15 +36,19 @@ func Load() (*Config, error) {
 		return nil, errors.New("DATABASE_URL is required")
 	}
 
-	JWTSecret := os.Getenv("JWT_SECRET")
-	if JWTSecret == "" {
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
 		return nil, errors.New("JWT_SECRET is required")
+	}
+
+	if len(jwtSecret) < 32 {
+		return nil, errors.New("JWT_SECRET must be at least 32 characters")
 	}
 
 	return &Config{
 		Port:        port,
 		Env:         env,
 		DatabaseURL: databaseUrl,
-		JWTSecret:   JWTSecret,
+		JWTSecret:   jwtSecret,
 	}, nil
 }

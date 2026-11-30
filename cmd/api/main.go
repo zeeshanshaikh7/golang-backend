@@ -77,7 +77,7 @@ func run() error {
 	mux.HandleFunc("DELETE /products/{id}", products.Delete)
 
 	// AUTH ENDPOINTS
-	auth := handlers.NewAuthHandler(userStore)
+	auth := handlers.NewAuthHandler(userStore, []byte(cfg.JWTSecret), 24*time.Hour)
 	mux.HandleFunc("POST /auth/signup", auth.Signup)
 	mux.HandleFunc("POST /auth/login", auth.Login)
 
