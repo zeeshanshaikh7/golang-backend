@@ -69,17 +69,17 @@ func run() error {
 	userStore := store.NewUserStore(conn)
 
 	// PRODUCT ENDPOINTS
-	products := handlers.NewProductHandler(productStore)
-	mux.HandleFunc("POST /products", products.Create)
-	mux.HandleFunc("GET /products/{id}", products.Get)
-	mux.HandleFunc("GET /products", products.List)
-	mux.HandleFunc("PATCH /products/{id}", products.Update)
-	mux.HandleFunc("DELETE /products/{id}", products.Delete)
+	productHandler := handlers.NewProductHandler(productStore)
+	mux.HandleFunc("POST /products", productHandler.Create)
+	mux.HandleFunc("GET /products/{id}", productHandler.Get)
+	mux.HandleFunc("GET /products", productHandler.List)
+	mux.HandleFunc("PATCH /products/{id}", productHandler.Update)
+	mux.HandleFunc("DELETE /products/{id}", productHandler.Delete)
 
 	// AUTH ENDPOINTS
-	auth := handlers.NewAuthHandler(userStore, []byte(cfg.JWTSecret), 24*time.Hour)
-	mux.HandleFunc("POST /auth/signup", auth.Signup)
-	mux.HandleFunc("POST /auth/login", auth.Login)
+	authHandler := handlers.NewAuthHandler(userStore, []byte(cfg.JWTSecret), 24*time.Hour)
+	mux.HandleFunc("POST /auth/signup", authHandler.Signup)
+	mux.HandleFunc("POST /auth/login", authHandler.Login)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
