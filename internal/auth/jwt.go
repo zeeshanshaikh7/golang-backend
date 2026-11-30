@@ -6,13 +6,13 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-type claims struct {
+type Claims struct {
 	Role string `json:"role"`
 	jwt.RegisteredClaims
 }
 
 func IssueToken(userID, role string, secret []byte, ttl time.Duration) (string, error) {
-	claims := claims{
+	claims := Claims{
 		Role: role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   userID,
