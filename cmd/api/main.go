@@ -79,6 +79,7 @@ func run() error {
 	// AUTH ENDPOINTS
 	auth := handlers.NewAuthHandler(userStore)
 	mux.HandleFunc("POST /auth/signup", auth.Signup)
+	mux.HandleFunc("POST /auth/login", auth.Login)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

@@ -27,6 +27,11 @@ type signupRequest struct {
 	LastName  string `json:"last_name"`
 }
 
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
 func (req signupRequest) validate() error {
 	addr, err := mail.ParseAddress(req.Email)
 	if err != nil || addr.Address != req.Email {
@@ -43,6 +48,13 @@ func (req signupRequest) validate() error {
 	}
 	if req.LastName == "" {
 		return errors.New("last name is required")
+	}
+	return nil
+}
+
+func (req loginRequest) validate() error {
+	if req.Email == "" || req.Password == "" {
+		return errors.New("email and password are required")
 	}
 	return nil
 }
@@ -99,4 +111,46 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 
 	// 6. writeJSON(w, http.StatusCreated, u)            (the hash is hidden by json:"-")
 	writeJSON(w, http.StatusCreated, u)
+}
+
+func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+
+	var req loginRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	if err := req.validate(); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	u, err := h.users.GetByEmail(r.Context(), req.Email)
+
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusUnauthorized, "invalid email or password")
+		return
+	}
+
+	if err != nil {
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	err = bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(req.Password))
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "invalid email or password")
+		return
+	}
+
+	if !u.IsActive {
+		writeError(w, http.StatusForbidden, "account is disabled")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, u)
 }

@@ -47,3 +47,23 @@ func (s *UserStore) Create(ctx context.Context, u *User) error {
 
 	return nil
 }
+
+func (s *UserStore) GetByEmail(ctx context.Context, email string) (*User, error) {
+	row := s.db.QueryRowContext(ctx, `
+	SELECT id, email,role,password_hash,first_name,last_name,is_active ,created_at,updated_at
+	FROM users
+	WHERE lower(email) = lower($1)`, email)
+
+	var u User
+	err := row.Scan(&u.ID, &u.Email, &u.Role, &u.PasswordHash, &u.FirstName, &u.LastName, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("get user by email: %w", err)
+	}
+
+	return &u, nil
+}
