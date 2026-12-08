@@ -40,7 +40,7 @@ func (s *ProductStore) Create(ctx context.Context, p *Product) error {
 }
 
 func (s *ProductStore) GetByID(ctx context.Context, id string) (*Product, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id, name,description, price,stock,is_active,created_at,updated_at FROM products WHERE id = $1;`, id)
+	row := s.db.QueryRowContext(ctx, `SELECT id, name,description, price,stock,is_active,created_at,updated_at FROM products WHERE id = $1 AND is_active = true;`, id)
 
 	var p Product
 
