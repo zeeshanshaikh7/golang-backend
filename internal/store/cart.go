@@ -9,6 +9,13 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+type CartItem struct {
+	ProductID string `json:"product_id"`
+	Name      string `json:"name"`
+	Price     int64  `json:"price"`
+	Quantity  int    `json:"quantity"`
+}
+
 type CartStore struct {
 	db *sql.DB
 }
@@ -44,4 +51,53 @@ func (s *CartStore) SetQuantity(ctx context.Context, userID, productID string, q
 	}
 
 	return nil
+}
+
+func (s *CartStore) Remove(ctx context.Context, userID, productID string) error {
+	result, err := s.db.ExecContext(ctx, `DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2`, userID, productID)
+
+	if err != nil {
+		return fmt.Errorf("remove cart item: %w", err)
+	}
+
+	n, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("remove cart item: %w", err)
+	}
+
+	if n == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
+
+func (s *CartStore) List(ctx context.Context, userID string) ([]CartItem, error) {
+	rows, err := s.db.QueryContext(ctx, `
+	SELECT p.id, p.name, p.price, c.quantity
+	FROM cart_items c
+	JOIN products p ON p.id = c.product_id
+	WHERE c.user_id = $1 AND p.is_active = true
+	ORDER BY c.created_at`, userID)
+
+	if err != nil {
+		return nil, fmt.Errorf("list cart items: %w", err)
+	}
+	defer rows.Close()
+
+	cartItems := []CartItem{}
+
+	for rows.Next() {
+		var item CartItem
+		if err := rows.Scan(&item.ProductID, &item.Name, &item.Price, &item.Quantity); err != nil {
+			return nil, fmt.Errorf("list cart items: %w", err)
+		}
+		cartItems = append(cartItems, item)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list cart items: %w", err)
+	}
+
+	return cartItems, nil
 }
