@@ -14,7 +14,7 @@ func RequireAuth(secret []byte) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// 1. read the Authorization header
-			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer")
+			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 			if !ok || strings.TrimSpace(token) == "" {
 				http.Error(w, `{"error":"missing or invalid token"}`, http.StatusUnauthorized)
 				return
@@ -32,6 +32,17 @@ func RequireAuth(secret []byte) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+func RequireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		claims, ok := ClaimsFrom(r.Context())
+		if !ok || claims.Role != "admin" {
+			http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func ClaimsFrom(ctx context.Context) (*auth.Claims, bool) {

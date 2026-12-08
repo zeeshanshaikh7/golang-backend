@@ -14,6 +14,7 @@ import (
 	"github.com/zeeshanshaikh7/storefront/internal/config"
 	"github.com/zeeshanshaikh7/storefront/internal/db"
 	"github.com/zeeshanshaikh7/storefront/internal/handlers"
+	"github.com/zeeshanshaikh7/storefront/internal/middleware"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 )
 
@@ -68,13 +69,19 @@ func run() error {
 	productStore := store.NewProductStore(conn)
 	userStore := store.NewUserStore(conn)
 
+	// MIDDLEWARE
+	requireAuth := middleware.RequireAuth([]byte(cfg.JWTSecret))
+	adminOnly := func(h http.HandlerFunc) http.Handler {
+		return requireAuth(middleware.RequireAdmin(h))
+	}
+
 	// PRODUCT ENDPOINTS
 	productHandler := handlers.NewProductHandler(productStore)
-	mux.HandleFunc("POST /products", productHandler.Create)
+	mux.Handle("POST /products", adminOnly(productHandler.Create))
 	mux.HandleFunc("GET /products/{id}", productHandler.Get)
 	mux.HandleFunc("GET /products", productHandler.List)
-	mux.HandleFunc("PATCH /products/{id}", productHandler.Update)
-	mux.HandleFunc("DELETE /products/{id}", productHandler.Delete)
+	mux.Handle("PATCH /products/{id}", adminOnly(productHandler.Update))
+	mux.Handle("DELETE /products/{id}", adminOnly(productHandler.Delete))
 
 	// AUTH ENDPOINTS
 	authHandler := handlers.NewAuthHandler(userStore, []byte(cfg.JWTSecret), 24*time.Hour)
