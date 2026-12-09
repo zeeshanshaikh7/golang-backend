@@ -68,11 +68,15 @@ func run() error {
 	// STORES
 	productStore := store.NewProductStore(conn)
 	userStore := store.NewUserStore(conn)
+	cartStore := store.NewCartStore(conn)
 
 	// MIDDLEWARE
 	requireAuth := middleware.RequireAuth([]byte(cfg.JWTSecret))
 	adminOnly := func(h http.HandlerFunc) http.Handler {
 		return requireAuth(middleware.RequireAdmin(h))
+	}
+	authOnly := func(h http.HandlerFunc) http.Handler {
+		return requireAuth(h)
 	}
 
 	// PRODUCT ENDPOINTS
@@ -87,6 +91,12 @@ func run() error {
 	authHandler := handlers.NewAuthHandler(userStore, []byte(cfg.JWTSecret), 24*time.Hour)
 	mux.HandleFunc("POST /auth/signup", authHandler.Signup)
 	mux.HandleFunc("POST /auth/login", authHandler.Login)
+
+	// CART ENDPOINTS
+	cartHandler := handlers.NewCartHandler(cartStore)
+	mux.Handle("GET /cart", authOnly(cartHandler.List))
+	mux.Handle("PUT /cart/items/{productId}", authOnly(cartHandler.SetQuantity))
+	mux.Handle("DELETE /cart/items/{productId}", authOnly(cartHandler.Delete))
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
