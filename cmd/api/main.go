@@ -69,6 +69,7 @@ func run() error {
 	productStore := store.NewProductStore(conn)
 	userStore := store.NewUserStore(conn)
 	cartStore := store.NewCartStore(conn)
+	orderStore := store.NewOrderStore(conn)
 
 	// MIDDLEWARE
 	requireAuth := middleware.RequireAuth([]byte(cfg.JWTSecret))
@@ -97,6 +98,10 @@ func run() error {
 	mux.Handle("GET /cart", authOnly(cartHandler.List))
 	mux.Handle("PUT /cart/items/{productId}", authOnly(cartHandler.SetQuantity))
 	mux.Handle("DELETE /cart/items/{productId}", authOnly(cartHandler.Delete))
+
+	// ORDER ENDPOINTS
+	orderHandler := handlers.NewOrderHandler(orderStore)
+	mux.Handle("POST /orders/checkout", authOnly(orderHandler.CheckoutOrder))
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

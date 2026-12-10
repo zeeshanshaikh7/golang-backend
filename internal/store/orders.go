@@ -1,0 +1,123 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+)
+
+type Order struct {
+	ID        string    `json:"id"`
+	UserID    string    `json:"user_id"`
+	Status    string    `json:"status"`
+	Total     int64     `json:"total"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type OrderStore struct {
+	db *sql.DB
+}
+
+func NewOrderStore(db *sql.DB) *OrderStore {
+	return &OrderStore{db: db}
+}
+
+func (s *OrderStore) Checkout(ctx context.Context, userID string) (*Order, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("checkout: begin: %w", err)
+	}
+	defer tx.Rollback()
+
+	rows, err := tx.QueryContext(ctx, `
+	SELECT c.product_id, c.quantity, p.price, p.stock
+	FROM cart_items c
+	JOIN products p ON p.id = c.product_id
+	WHERE c.user_id = $1 AND p.is_active = true`, userID)
+
+	if err != nil {
+		return nil, fmt.Errorf("checkout: query cart items: %w", err)
+	}
+
+	type lineItem struct {
+		ProductID string
+		Quantity  int
+		Price     int64
+		Stock     int
+	}
+
+	var items []lineItem
+	for rows.Next() {
+		var item lineItem
+		if err := rows.Scan(&item.ProductID, &item.Quantity, &item.Price, &item.Stock); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("checkout: scan cart item: %w", err)
+		}
+		items = append(items, item)
+	}
+
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("checkout: rows error: %w", err)
+	}
+
+	if len(items) == 0 {
+		return nil, ErrCartEmpty
+	}
+
+	for _, item := range items {
+		result, err := tx.ExecContext(ctx, `
+		UPDATE products
+		SET stock = stock - $1, updated_at = now()
+		WHERE id = $2 AND stock >= $1`, item.Quantity, item.ProductID)
+
+		if err != nil {
+			return nil, fmt.Errorf("checkout: update stock for product %s: %w", item.ProductID, err)
+		}
+
+		n, err := result.RowsAffected()
+		if err != nil {
+			return nil, fmt.Errorf("checkout: update stock: %w", err)
+		}
+
+		if n == 0 {
+			return nil, ErrOutOfStock
+		}
+	}
+
+	var total int64
+	for _, item := range items {
+		total += item.Price * int64(item.Quantity)
+	}
+
+	order := &Order{UserID: userID, Total: total}
+
+	err = tx.QueryRowContext(ctx, `
+	INSERT INTO orders (user_id, total) VALUES ($1, $2)
+	RETURNING id, status, created_at`, userID, total).Scan(&order.ID, &order.Status, &order.CreatedAt)
+
+	if err != nil {
+		return nil, fmt.Errorf("checkout: insert order: %w", err)
+	}
+
+	for _, item := range items {
+		_, err := tx.ExecContext(ctx, `
+		INSERT INTO order_items (order_id, product_id, quantity, unit_price)
+		VALUES ($1, $2, $3, $4)`, order.ID, item.ProductID, item.Quantity, item.Price)
+		if err != nil {
+			return nil, fmt.Errorf("checkout: insert order item: %w", err)
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+	DELETE FROM cart_items WHERE user_id = $1`, userID); err != nil {
+		return nil, fmt.Errorf("checkout: clear cart: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("checkout: commit: %w", err)
+	}
+
+	return order, nil
+}

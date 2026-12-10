@@ -5,4 +5,6 @@ import "errors"
 var (
 	ErrNotFound   = errors.New("resource not found")
 	ErrEmailTaken = errors.New("email already registered")
+	ErrCartEmpty    = errors.New("cart is empty")
+	ErrOutOfStock   = errors.New("product is out of stock")
 )
