@@ -23,7 +23,7 @@ func (h *OrderHandler) CheckoutOrder(w http.ResponseWriter, r *http.Request) {
 	// claim from context
 	claim, ok := middleware.ClaimsFrom(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	// 2. create order
@@ -47,4 +47,23 @@ func (h *OrderHandler) CheckoutOrder(w http.ResponseWriter, r *http.Request) {
 
 	// 3. save order
 	writeJSON(w, http.StatusCreated, order)
+}
+
+func (h *OrderHandler) List(w http.ResponseWriter, r *http.Request) {
+	claim, ok := middleware.ClaimsFrom(r.Context())
+
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	orders, err := h.orders.ListByUser(r.Context(), claim.Subject)
+
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, orders)
+
 }

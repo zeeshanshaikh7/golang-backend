@@ -121,3 +121,32 @@ func (s *OrderStore) Checkout(ctx context.Context, userID string) (*Order, error
 
 	return order, nil
 }
+
+func (s *OrderStore) ListByUser(ctx context.Context, userID string) ([]Order, error) {
+	rows, err := s.db.QueryContext(ctx, `
+	SELECT id, user_id, status, total, created_at
+	FROM orders
+	WHERE user_id = $1
+	ORDER BY created_at DESC`, userID)
+
+	if err != nil {
+		return nil, fmt.Errorf("list orders: %w", err)
+	}
+	defer rows.Close()
+
+	var orders []Order
+
+	for rows.Next() {
+		var o Order
+		if err := rows.Scan(&o.ID, &o.UserID, &o.Status, &o.Total, &o.CreatedAt); err != nil {
+			return nil, fmt.Errorf("list orders: %w", err)
+		}
+		orders = append(orders, o)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list orders: %w", err)
+	}
+
+	return orders, nil
+}
