@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/google/uuid"
 	"github.com/zeeshanshaikh7/storefront/internal/middleware"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 )
@@ -51,13 +52,41 @@ func (h *OrderHandler) CheckoutOrder(w http.ResponseWriter, r *http.Request) {
 
 func (h *OrderHandler) List(w http.ResponseWriter, r *http.Request) {
 	claim, ok := middleware.ClaimsFrom(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	orders, err := h.orders.ListByUser(r.Context(), claim.Subject)
+	if err != nil {
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, orders)
+}
+
+func (h *OrderHandler) Get(w http.ResponseWriter, r *http.Request) {
+	claim, ok := middleware.ClaimsFrom(r.Context())
 
 	if !ok {
 		writeError(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
+	id := r.PathValue("id")
+	_, err := uuid.Parse(id)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid order id")
+		return
+	}
 
-	orders, err := h.orders.ListByUser(r.Context(), claim.Subject)
+	orders, err := h.orders.GetById(r.Context(), id, claim.Subject)
+
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
 
 	if err != nil {
 		log.Println(err)

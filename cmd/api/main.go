@@ -107,6 +107,7 @@ func run() error {
 	orderHandler := handlers.NewOrderHandler(orderStore)
 	mux.Handle("POST /orders/checkout", authOnly(orderHandler.CheckoutOrder))
 	mux.Handle("GET /orders", authOnly(orderHandler.List))
+	mux.Handle("GET /orders/{id}", authOnly(orderHandler.Get))
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

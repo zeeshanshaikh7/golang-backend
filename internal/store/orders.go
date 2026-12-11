@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -149,4 +150,25 @@ func (s *OrderStore) ListByUser(ctx context.Context, userID string) ([]Order, er
 	}
 
 	return orders, nil
+}
+
+func (s *OrderStore) GetById(ctx context.Context, orderID, userID string) (*Order, error) {
+	row := s.db.QueryRowContext(ctx, `
+	SELECT id, user_id, status, total, created_at
+	FROM orders
+	WHERE id = $1 AND user_id = $2`, orderID, userID)
+
+	var o Order
+
+	err := row.Scan(&o.ID, &o.UserID, &o.Status, &o.Total, &o.CreatedAt)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("get order: %w", err)
+	}
+
+	return &o, nil
 }
