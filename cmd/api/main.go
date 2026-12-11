@@ -13,6 +13,7 @@ import (
 
 	"github.com/zeeshanshaikh7/storefront/internal/config"
 	"github.com/zeeshanshaikh7/storefront/internal/db"
+	"github.com/zeeshanshaikh7/storefront/internal/docs"
 	"github.com/zeeshanshaikh7/storefront/internal/handlers"
 	"github.com/zeeshanshaikh7/storefront/internal/middleware"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
@@ -64,6 +65,9 @@ func run() error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.HandleFunc("GET /readyz", readyz(conn))
+
+	// API DOCS: Swagger UI at /docs
+	docs.Register(mux)
 
 	// STORES
 	productStore := store.NewProductStore(conn)

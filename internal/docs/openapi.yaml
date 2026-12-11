@@ -1,0 +1,404 @@
+openapi: 3.0.3
+info:
+  title: Storefront API
+  version: 0.1.0
+  description: |
+    Single-store e-commerce API (learning project).
+
+    **Auth:** call `POST /auth/login`, copy the `token` from the response,
+    click **Authorize** (top right) and paste it. Swagger adds
+    `Authorization: Bearer <token>` to every protected request.
+
+    **Money:** every price and total is an integer in the smallest currency
+    unit (cents). `1999` means 19.99.
+
+    **Request bodies:** no field is marked required on purpose, so you can
+    send empty or partial bodies and see the API's own validation errors.
+
+servers:
+  - url: /
+
+tags:
+  - name: health
+  - name: auth
+  - name: products
+  - name: cart
+  - name: orders
+
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      summary: Liveness check (is the process up?)
+      responses:
+        "200":
+          description: Process is running
+          content:
+            text/plain:
+              schema: { type: string, example: ok }
+
+  /readyz:
+    get:
+      tags: [health]
+      summary: Readiness check (can it reach the database?)
+      responses:
+        "200":
+          description: Database reachable
+          content:
+            text/plain:
+              schema: { type: string, example: OK }
+        "503":
+          description: Database unavailable
+
+  /auth/signup:
+    post:
+      tags: [auth]
+      summary: Create a customer account
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SignupRequest" }
+      responses:
+        "201":
+          description: Account created (role is always customer)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: Email already registered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Log in and get a JWT (valid 24h)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: Invalid email or password
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: Account is disabled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /products:
+    get:
+      tags: [products]
+      summary: List active products, newest first
+      responses:
+        "200":
+          description: Products (an empty array when there are none)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Product" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      tags: [products]
+      summary: Create a product (admin)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProductRequest" }
+      responses:
+        "201":
+          description: Product created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /products/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProductID"
+    get:
+      tags: [products]
+      summary: Get one active product
+      responses:
+        "200":
+          description: The product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    patch:
+      tags: [products]
+      summary: Update a product (admin); only the fields you send change
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateProductRequest" }
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    delete:
+      tags: [products]
+      summary: Soft-delete a product (admin); it is hidden, not removed
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204":
+          description: Product deactivated
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /cart:
+    get:
+      tags: [cart]
+      summary: My cart, with current prices and the total
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The cart (items is an empty array when the cart is empty)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cart" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /cart/items/{productId}:
+    parameters:
+      - name: productId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [cart]
+      summary: Set the quantity of a product in my cart (adds it if missing)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetQuantityRequest" }
+      responses:
+        "204":
+          description: Quantity saved
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Product missing or inactive
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    delete:
+      tags: [cart]
+      summary: Remove a product from my cart
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204":
+          description: Removed
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Item not in cart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /orders/checkout:
+    post:
+      tags: [orders]
+      summary: Turn my cart into an order (one transaction)
+      description: |
+        Reduces stock, creates the order and its items at today's prices,
+        and empties the cart. All of it happens, or none of it does.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400":
+          description: Cart is empty
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409":
+          description: Not enough stock for at least one item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ProductID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    BadRequest:
+      description: Invalid input (bad JSON, bad id or a failed validation rule)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing, invalid or expired token
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Logged in, but not an admin
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    InternalError:
+      description: Unexpected server error (details are in the server log)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: product not found }
+
+    SignupRequest:
+      type: object
+      properties:
+        email: { type: string, example: alice@example.com }
+        password: { type: string, example: supersecret, description: 8 to 72 bytes }
+        first_name: { type: string, example: Alice }
+        last_name: { type: string, example: Khan }
+
+    LoginRequest:
+      type: object
+      properties:
+        email: { type: string, example: alice@example.com }
+        password: { type: string, example: supersecret }
+
+    LoginResponse:
+      type: object
+      properties:
+        token: { type: string, description: "JWT; send it as Authorization: Bearer <token>" }
+        user: { $ref: "#/components/schemas/User" }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+        role: { type: string, enum: [customer, admin] }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Product:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        price: { type: integer, format: int64, description: In cents }
+        stock: { type: integer }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateProductRequest:
+      type: object
+      properties:
+        name: { type: string, example: Desk Lamp }
+        description: { type: string, example: Warm white LED lamp }
+        price: { type: integer, format: int64, example: 4000, description: In cents, greater than 0 }
+        stock: { type: integer, example: 10, description: 0 or more }
+
+    UpdateProductRequest:
+      type: object
+      description: Send only the fields you want to change.
+      properties:
+        name: { type: string }
+        description: { type: string }
+        price: { type: integer, format: int64, description: In cents }
+        stock: { type: integer }
+
+    SetQuantityRequest:
+      type: object
+      properties:
+        quantity: { type: integer, example: 2, description: 1 or more }
+
+    CartItem:
+      type: object
+      properties:
+        product_id: { type: string, format: uuid }
+        name: { type: string }
+        price: { type: integer, format: int64, description: Current price in cents }
+        quantity: { type: integer }
+
+    Cart:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CartItem" }
+        total: { type: integer, format: int64, description: In cents }
+
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, paid, shipped, cancelled] }
+        total: { type: integer, format: int64, description: In cents }
+        created_at: { type: string, format: date-time }
