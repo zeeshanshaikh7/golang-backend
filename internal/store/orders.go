@@ -134,7 +134,7 @@ func (s *OrderStore) ListByUser(ctx context.Context, userID string) ([]Order, er
 	}
 	defer rows.Close()
 
-	var orders []Order
+	orders := []Order{}
 
 	for rows.Next() {
 		var o Order

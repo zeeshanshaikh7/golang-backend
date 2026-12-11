@@ -60,6 +60,7 @@ func (h *OrderHandler) List(w http.ResponseWriter, r *http.Request) {
 	orders, err := h.orders.ListByUser(r.Context(), claim.Subject)
 
 	if err != nil {
+		log.Println(err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
