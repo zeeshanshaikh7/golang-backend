@@ -278,6 +278,36 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /orders/{id}/pay:
+    post:
+      tags: [orders]
+      summary: Pay for one of my orders (fake payment)
+      description: |
+        Moves the order from `pending` to `paid`. Only a pending order can be
+        paid, so paying twice (for example a double-click) gives one 200 and
+        one 409.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Paid; returns the updated order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Order is not pending (already paid, shipped or cancelled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /orders/checkout:
     post:
       tags: [orders]

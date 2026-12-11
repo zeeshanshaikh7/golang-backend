@@ -172,3 +172,38 @@ func (s *OrderStore) GetById(ctx context.Context, orderID, userID string) (*Orde
 
 	return &o, nil
 }
+
+func (s *OrderStore) Pay(ctx context.Context, orderID, userID string) (*Order, error) {
+	var o Order
+
+	row := s.db.QueryRowContext(ctx, `
+	UPDATE orders
+	SET status = 'paid', updated_at = now()
+	WHERE id = $1 AND user_id = $2 AND status = 'pending'
+	RETURNING id, user_id, status, total, created_at`, orderID, userID)
+
+	err := row.Scan(&o.ID, &o.UserID, &o.Status, &o.Total, &o.CreatedAt)
+
+	if err == nil {
+		return &o, nil // paid
+	}
+
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("pay order: %w", err)
+	}
+
+	var status string
+	err = s.db.QueryRowContext(ctx, `
+	SELECT status FROM orders WHERE id = $1 AND user_id = $2`,
+		orderID, userID).Scan(&status)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound // doesn't exist, or not yours → 404
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("pay order: %w", err)
+	}
+
+	return nil, ErrNotPending
+}

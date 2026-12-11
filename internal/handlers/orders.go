@@ -81,7 +81,7 @@ func (h *OrderHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orders, err := h.orders.GetById(r.Context(), id, claim.Subject)
+	order, err := h.orders.GetById(r.Context(), id, claim.Subject)
 
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "not found")
@@ -94,6 +94,42 @@ func (h *OrderHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, orders)
+	writeJSON(w, http.StatusOK, order)
+
+}
+
+func (h *OrderHandler) Pay(w http.ResponseWriter, r *http.Request) {
+	claim, ok := middleware.ClaimsFrom(r.Context())
+
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	id := r.PathValue("id")
+	_, err := uuid.Parse(id)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid order id")
+		return
+	}
+
+	order, err := h.orders.Pay(r.Context(), id, claim.Subject)
+
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "order not found")
+		return
+	}
+
+	if errors.Is(err, store.ErrNotPending) {
+		writeError(w, http.StatusConflict, "order not pending")
+		return
+	}
+
+	if err != nil {
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, order)
 
 }
