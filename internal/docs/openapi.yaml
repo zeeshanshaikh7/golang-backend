@@ -308,6 +308,36 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /orders/{id}/ship:
+    post:
+      tags: [orders]
+      summary: Mark a paid order as shipped (admin)
+      description: |
+        Works on any customer's order. Only a `paid` order can be shipped,
+        so shipping twice, or shipping a pending order, gives 409.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Shipped; returns the updated order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Order is not paid (pending, already shipped or cancelled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /orders/checkout:
     post:
       tags: [orders]

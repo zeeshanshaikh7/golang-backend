@@ -207,3 +207,33 @@ func (s *OrderStore) Pay(ctx context.Context, orderID, userID string) (*Order, e
 
 	return nil, ErrNotPending
 }
+
+func (s *OrderStore) Ship(ctx context.Context, orderID string) (*Order, error) {
+	var o Order
+	err := s.db.QueryRowContext(ctx, `
+	UPDATE orders
+	SET status = 'shipped', updated_at=now()
+	WHERE id = $1 AND status = 'paid'
+	RETURNING id, user_id, status, total, created_at`, orderID).Scan(&o.ID, &o.UserID, &o.Status, &o.Total, &o.CreatedAt)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		var status string
+		err := s.db.QueryRowContext(ctx, `SELECT status FROM orders WHERE id = $1`, orderID).Scan(&status)
+
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound // no such order → 404
+		}
+
+		if err != nil {
+			return nil, fmt.Errorf("ship order: %w", err)
+		}
+		
+		return nil, ErrNotPaid
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("ship order: %w", err)
+	}
+
+	return &o, nil
+}

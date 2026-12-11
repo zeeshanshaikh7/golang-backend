@@ -109,6 +109,8 @@ func run() error {
 	mux.Handle("GET /orders", authOnly(orderHandler.List))
 	mux.Handle("GET /orders/{id}", authOnly(orderHandler.Get))
 	mux.Handle("POST /orders/{id}/pay", authOnly(orderHandler.Pay))
+	mux.Handle("POST /orders/{id}/ship", adminOnly(orderHandler.Ship))
+	// mux.Handle("POST /orders/{id}/cancel", authOnly(orderHandler.Pay))
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

@@ -8,4 +8,5 @@ var (
 	ErrCartEmpty  = errors.New("cart is empty")
 	ErrOutOfStock = errors.New("product is out of stock")
 	ErrNotPending = errors.New("order is not pending")
+	ErrNotPaid    = errors.New("order is not paid")
 )

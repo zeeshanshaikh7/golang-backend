@@ -133,3 +133,34 @@ func (h *OrderHandler) Pay(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, order)
 
 }
+
+func (h *OrderHandler) Ship(w http.ResponseWriter, r *http.Request) {
+
+	id := r.PathValue("id")
+	_, err := uuid.Parse(id)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid order id")
+		return
+	}
+
+	order, err := h.orders.Ship(r.Context(), id)
+
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "order not found")
+		return
+	}
+
+	if errors.Is(err, store.ErrNotPaid) {
+		writeError(w, http.StatusConflict, "order is not paid")
+		return
+	}
+
+	if err != nil {
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, order)
+
+}
