@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -30,7 +30,7 @@ func readyz(conn *sql.DB) http.HandlerFunc {
 		defer cancel()
 
 		if err := conn.PingContext(ctx); err != nil {
-			log.Println("readyz: db ping failed:", err)
+			slog.ErrorContext(r.Context(), "readyz: db ping failed", "err", err)
 			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
 			return
 		}
@@ -38,9 +38,20 @@ func readyz(conn *sql.DB) http.HandlerFunc {
 	}
 }
 
+func newLogger(env string) *slog.Logger {
+	if env == "production" {
+		return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+			Level: slog.LevelInfo,
+		}))
+	}
+	return slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelDebug,
+	}))
+}
+
 func main() {
 	if err := run(); err != nil {
-		log.Println(err)
+		slog.Error("startup failed", "err", err)
 		os.Exit(1)
 	}
 }
@@ -51,12 +62,15 @@ func run() error {
 		return fmt.Errorf("config: %w", err)
 	}
 
+	logger := newLogger(cfg.Env)
+	slog.SetDefault(logger)
+
 	conn, err := db.Connect(cfg.DatabaseURL)
 	if err != nil {
 		return fmt.Errorf("db: %w", err)
 	}
 	defer conn.Close()
-	log.Println("database connected")
+	slog.Info("database connected")
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
 
@@ -122,7 +136,7 @@ func run() error {
 	errCh := make(chan error, 1)
 
 	go func() {
-		log.Println("server running on :" + cfg.Port)
+		slog.Info("server starting", "addr", srv.Addr, "env", cfg.Env)
 		errCh <- srv.ListenAndServe()
 	}()
 
@@ -130,7 +144,7 @@ func run() error {
 	case err := <-errCh: // server failed to start
 		return fmt.Errorf("listen: %w", err)
 	case <-ctx.Done(): // Ctrl+C
-		log.Println("shutting down")
+		slog.Info("shutting down")
 	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
