@@ -338,6 +338,67 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /orders/{id}/cancel:
+    post:
+      tags: [orders]
+      summary: Cancel one of my orders (pending only)
+      description: |
+        Cancels the order and puts every item's quantity back into stock,
+        in one transaction. Customers can only cancel orders that are still
+        `pending`; a paid order must be cancelled by an admin.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Cancelled; returns the updated order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Order cannot be cancelled (not pending)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /admin/orders/{id}/cancel:
+    post:
+      tags: [orders]
+      summary: Cancel any order that is pending or paid (admin)
+      description: |
+        Cancels the order and puts every item's quantity back into stock,
+        in one transaction. Works on any customer's order. Shipped and
+        already cancelled orders cannot be cancelled.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Cancelled; returns the updated order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Order cannot be cancelled (shipped or already cancelled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /orders/checkout:
     post:
       tags: [orders]

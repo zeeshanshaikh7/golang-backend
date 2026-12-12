@@ -164,3 +164,68 @@ func (h *OrderHandler) Ship(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, order)
 
 }
+
+func (h *OrderHandler) Cancel(w http.ResponseWriter, r *http.Request) {
+	claim, ok := middleware.ClaimsFrom(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	id := r.PathValue("id")
+	_, err := uuid.Parse(id)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid order id")
+		return
+	}
+
+	order, err := h.orders.CancelByCustomer(r.Context(), id, claim.Subject)
+
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "order not found")
+		return
+	}
+
+	if errors.Is(err, store.ErrCannotCancel) {
+		writeError(w, http.StatusConflict, "order cannot cancelled")
+		return
+	}
+
+	if err != nil {
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, order)
+
+}
+
+func (h *OrderHandler) AdminCancel(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	_, err := uuid.Parse(id)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid order id")
+		return
+	}
+
+	order, err := h.orders.CancelByAdmin(r.Context(), id)
+
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "order not found")
+		return
+	}
+
+	if errors.Is(err, store.ErrCannotCancel) {
+		writeError(w, http.StatusConflict, "order cannot be cancelled")
+		return
+	}
+
+	if err != nil {
+		log.Println(err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, order)
+}

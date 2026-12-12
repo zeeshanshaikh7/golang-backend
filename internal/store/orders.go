@@ -227,12 +227,78 @@ func (s *OrderStore) Ship(ctx context.Context, orderID string) (*Order, error) {
 		if err != nil {
 			return nil, fmt.Errorf("ship order: %w", err)
 		}
-		
+
 		return nil, ErrNotPaid
 	}
 
 	if err != nil {
 		return nil, fmt.Errorf("ship order: %w", err)
+	}
+
+	return &o, nil
+}
+
+func (s *OrderStore) CancelByCustomer(ctx context.Context, orderID string, userID string) (*Order, error) {
+	return s.cancel(ctx, orderID, &userID, []string{"pending"})
+}
+
+func (s *OrderStore) CancelByAdmin(ctx context.Context, orderID string) (*Order, error) {
+	return s.cancel(ctx, orderID, nil, []string{"pending", "paid"})
+}
+
+func (s *OrderStore) cancel(ctx context.Context, orderId string, ownerID *string, allowed []string) (*Order, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+
+	if err != nil {
+		return nil, fmt.Errorf("cancel order: begin: %w", err)
+	}
+	defer tx.Rollback()
+
+	var o Order
+	err = tx.QueryRowContext(ctx, `
+	UPDATE orders
+	SET status = 'cancelled', updated_at = now()
+	WHERE id = $1
+		AND status = ANY($2)
+		AND ($3::uuid IS NULL OR user_id = $3)
+		RETURNING id, user_id, status, total, created_at`,
+		orderId, allowed, ownerID).Scan(&o.ID, &o.UserID, &o.Status, &o.Total, &o.CreatedAt)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		// nothing cancelled; find out why only to choose error
+		var status string
+		err = tx.QueryRowContext(ctx, `
+		SELECT status
+		FROM orders
+		WHERE id = $1 AND ($2::uuid IS NULL OR user_id = $2)`, orderId, ownerID).Scan(&status)
+
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound // missing or not yours
+		}
+
+		if err != nil {
+			return nil, fmt.Errorf("cancel order: %w", err)
+		}
+
+		return nil, ErrCannotCancel
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("cancel order: %w", err)
+	}
+
+	_, err = tx.ExecContext(ctx, `
+	UPDATE products p
+	SET stock = p.stock + oi.quantity, updated_at=now()
+	FROM order_items oi
+	WHERE oi.order_id = $1 AND p.id = oi.product_id`, orderId)
+
+	if err != nil {
+		return nil, fmt.Errorf("cancel order: restock: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("cancel order: commit: %w", err)
 	}
 
 	return &o, nil
