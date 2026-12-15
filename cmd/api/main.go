@@ -129,7 +129,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           mux,
+		Handler:           middleware.LogRequest(logger)(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
