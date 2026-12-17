@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -41,7 +41,7 @@ func (h *OrderHandler) CheckoutOrder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "checkout failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -59,7 +59,7 @@ func (h *OrderHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	orders, err := h.orders.ListByUser(r.Context(), claim.Subject)
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "list orders failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -89,7 +89,7 @@ func (h *OrderHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "get order failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -125,7 +125,7 @@ func (h *OrderHandler) Pay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "pay order failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -156,7 +156,7 @@ func (h *OrderHandler) Ship(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "ship order failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -192,7 +192,7 @@ func (h *OrderHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "cancel order failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -222,7 +222,7 @@ func (h *OrderHandler) AdminCancel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "admin cancel order failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}

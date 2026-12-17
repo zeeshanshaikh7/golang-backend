@@ -3,7 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -36,7 +36,7 @@ func (h *CartHandler) List(w http.ResponseWriter, r *http.Request) {
 	items, err := h.cartStore.List(r.Context(), userID)
 
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "list cart failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -90,7 +90,7 @@ func (h *CartHandler) SetQuantity(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "set cart quantity failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -122,11 +122,10 @@ func (h *CartHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "remove cart item failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
 	w.WriteHeader(http.StatusNoContent)
-
 }

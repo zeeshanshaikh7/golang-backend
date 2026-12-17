@@ -3,7 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -91,7 +91,7 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	//      err → log + 500
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
-		log.Println("hash password:", err)
+		slog.ErrorContext(r.Context(), "hash password failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -112,7 +112,7 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusConflict, store.ErrEmailTaken.Error())
 			return
 		}
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "create user failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
@@ -144,7 +144,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "load user failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
@@ -162,7 +162,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	token, err := auth.IssueToken(u.ID, u.Role, h.jwtSecret, h.tokenTTL)
 	if err != nil {
-		log.Println("issue token:", err)
+		slog.ErrorContext(r.Context(), "issue token failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}

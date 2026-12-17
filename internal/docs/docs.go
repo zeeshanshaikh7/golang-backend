@@ -3,7 +3,7 @@ package docs
 
 import (
 	_ "embed"
-	"log"
+	"log/slog"
 	"net/http"
 )
 
@@ -40,14 +40,14 @@ func Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /docs", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if _, err := w.Write([]byte(uiPage)); err != nil {
-			log.Println("docs: write page:", err)
+			slog.ErrorContext(r.Context(), "write docs page failed", "err", err)
 		}
 	})
 
 	mux.HandleFunc("GET /docs/openapi.yaml", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/yaml")
 		if _, err := w.Write(spec); err != nil {
-			log.Println("docs: write spec:", err)
+			slog.ErrorContext(r.Context(), "write docs spec failed", "err", err)
 		}
 	})
 }

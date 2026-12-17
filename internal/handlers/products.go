@@ -3,7 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -75,7 +75,7 @@ func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	// 4. Save it. Create fills in p.ID, p.IsActive and the timestamps.
 	if err := h.store.Create(r.Context(), &p); err != nil {
-		log.Println(err)                                                // the real error goes to our logs...
+		slog.ErrorContext(r.Context(), "create product failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error") // ...not to the client
 		return
 	}
@@ -104,7 +104,7 @@ func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "product not found")
 			return
 		}
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "get product failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -117,7 +117,7 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	products, err := h.store.List(r.Context())
 
 	if err != nil {
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "list product failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -150,7 +150,7 @@ func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "product not found")
 			return
 		}
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "load product for update failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -187,7 +187,7 @@ func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "product not found")
 			return
 		}
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "update product failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
@@ -215,7 +215,7 @@ func (h *ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		//      other error                 → log + 500
-		log.Println(err)
+		slog.ErrorContext(r.Context(), "delete product failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}

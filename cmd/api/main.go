@@ -40,13 +40,17 @@ func readyz(conn *sql.DB) http.HandlerFunc {
 
 func newLogger(env string) *slog.Logger {
 	if env == "production" {
-		return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-			Level: slog.LevelInfo,
-		}))
+		return slog.New(middleware.ContextHandler{
+			Handler: slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+				Level: slog.LevelInfo,
+			}),
+		})
 	}
-	return slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: slog.LevelDebug,
-	}))
+	return slog.New(middleware.ContextHandler{
+		Handler: slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+			Level: slog.LevelDebug,
+		}),
+	})
 }
 
 func main() {
@@ -129,7 +133,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           middleware.LogRequest(logger)(mux),
+		Handler:           middleware.Request(middleware.LogRequest(logger)(mux)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
