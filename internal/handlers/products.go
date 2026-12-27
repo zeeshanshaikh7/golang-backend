@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 )
 
@@ -92,13 +91,8 @@ func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
-	// 1. read the id from the URL
-	id := r.PathValue("id")
-
-	// 2. not a valid UUID?        → 400
-	_, err := uuid.Parse(id)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid product id")
+	id, ok := pathUUID(w, r, "id", "product")
+	if !ok {
 		return
 	}
 
@@ -152,11 +146,8 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
-	// 1. id from URL, uuid.Parse            → 400          (copy from Get)
-	id := r.PathValue("id")
-	_, err := uuid.Parse(id)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid product id")
+	id, ok := pathUUID(w, r, "id", "product")
+	if !ok {
 		return
 	}
 
@@ -223,17 +214,13 @@ func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	// 1. id from URL, uuid.Parse        → 400
-	id := r.PathValue("id")
-
-	_, err := uuid.Parse(id)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid product id")
+	id, ok := pathUUID(w, r, "id", "product")
+	if !ok {
 		return
 	}
 
 	// 2. h.store.Delete(r.Context(), id)
-	err = h.store.Delete(r.Context(), id)
+	err := h.store.Delete(r.Context(), id)
 	if err != nil {
 		//      store.ErrNotFound           → 404
 		if errors.Is(err, store.ErrNotFound) {

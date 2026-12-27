@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/google/uuid"
 	"github.com/zeeshanshaikh7/storefront/internal/middleware"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 )
@@ -60,10 +59,8 @@ func (h *CartHandler) SetQuantity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	productID := r.PathValue("productId")
-
-	if _, err := uuid.Parse(productID); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid product id")
+	productID, ok := pathUUID(w, r, "productId", "product")
+	if !ok {
 		return
 	}
 
@@ -107,10 +104,8 @@ func (h *CartHandler) Remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	productID := r.PathValue("productId")
-
-	if _, err := uuid.Parse(productID); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid product id")
+	productID, ok := pathUUID(w, r, "productId", "product")
+	if !ok {
 		return
 	}
 

@@ -6,7 +6,18 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+
+	"github.com/google/uuid"
 )
+
+func pathUUID(w http.ResponseWriter, r *http.Request, name, what string) (string, bool) {
+	id := r.PathValue(name)
+	if _, err := uuid.Parse(id); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid "+what+" id")
+		return "", false
+	}
+	return id, true
+}
 
 // writeJSON sends v as a JSON response with the given status code.
 func writeJSON(w http.ResponseWriter, status int, v any) {

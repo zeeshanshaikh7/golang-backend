@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/google/uuid"
 	"github.com/zeeshanshaikh7/storefront/internal/middleware"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 )
@@ -74,10 +73,8 @@ func (h *OrderHandler) Get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	id := r.PathValue("id")
-	_, err := uuid.Parse(id)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid order id")
+	id, ok := pathUUID(w, r, "id", "order")
+	if !ok {
 		return
 	}
 
@@ -105,10 +102,8 @@ func (h *OrderHandler) Pay(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	id := r.PathValue("id")
-	_, err := uuid.Parse(id)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid order id")
+	id, ok := pathUUID(w, r, "id", "order")
+	if !ok {
 		return
 	}
 
@@ -136,10 +131,8 @@ func (h *OrderHandler) Pay(w http.ResponseWriter, r *http.Request) {
 
 func (h *OrderHandler) Ship(w http.ResponseWriter, r *http.Request) {
 
-	id := r.PathValue("id")
-	_, err := uuid.Parse(id)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid order id")
+	id, ok := pathUUID(w, r, "id", "order")
+	if !ok {
 		return
 	}
 
@@ -172,10 +165,8 @@ func (h *OrderHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id := r.PathValue("id")
-	_, err := uuid.Parse(id)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid order id")
+	id, ok := pathUUID(w, r, "id", "order")
+	if !ok {
 		return
 	}
 
@@ -202,10 +193,8 @@ func (h *OrderHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *OrderHandler) AdminCancel(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	_, err := uuid.Parse(id)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid order id")
+	id, ok := pathUUID(w, r, "id", "order")
+	if !ok {
 		return
 	}
 
