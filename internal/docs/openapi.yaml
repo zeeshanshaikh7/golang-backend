@@ -563,3 +563,20 @@ components:
         status: { type: string, enum: [pending, paid, shipped, cancelled] }
         total: { type: integer, format: int64, description: In cents }
         created_at: { type: string, format: date-time }
+        items:
+          type: array
+          description: |
+            The products in the order. Only returned by GET /orders/{id};
+            the list endpoint leaves it out.
+          items: { $ref: "#/components/schemas/OrderItem" }
+
+    OrderItem:
+      type: object
+      properties:
+        product_id: { type: string, format: uuid }
+        name: { type: string }
+        quantity: { type: integer }
+        unit_price:
+          type: integer
+          format: int64
+          description: Price paid per unit, in cents (locked in at checkout)

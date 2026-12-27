@@ -8,12 +8,20 @@ import (
 	"time"
 )
 
+type OrderItem struct {
+	ProductID string `json:"product_id"`
+	Name      string `json:"name"`
+	Quantity  int    `json:"quantity"`
+	UnitPrice int64  `json:"unit_price"`
+}
+
 type Order struct {
-	ID        string    `json:"id"`
-	UserID    string    `json:"user_id"`
-	Status    string    `json:"status"`
-	Total     int64     `json:"total"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        string      `json:"id"`
+	UserID    string      `json:"user_id"`
+	Status    string      `json:"status"`
+	Total     int64       `json:"total"`
+	CreatedAt time.Time   `json:"created_at"`
+	Items     []OrderItem `json:"items,omitempty"`
 }
 
 type OrderStore struct {
@@ -168,6 +176,30 @@ func (s *OrderStore) GetById(ctx context.Context, orderID, userID string) (*Orde
 
 	if err != nil {
 		return nil, fmt.Errorf("get order: %w", err)
+	}
+
+	rows, err := s.db.QueryContext(ctx, `
+	SELECT oi.product_id, p.name, oi.quantity, oi.unit_price
+	FROM order_items oi
+	JOIN products p ON p.id = oi.product_id
+	WHERE oi.order_id = $1
+	ORDER BY p.name`, o.ID)
+
+	if err != nil {
+		return nil, fmt.Errorf("get order item: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var item OrderItem
+		if err := rows.Scan(&item.ProductID, &item.Name, &item.Quantity, &item.UnitPrice); err != nil {
+			return nil, fmt.Errorf("get order item: %w", err)
+		}
+		o.Items = append(o.Items, item)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("get order item: %w", err)
 	}
 
 	return &o, nil
