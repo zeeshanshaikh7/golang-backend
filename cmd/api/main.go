@@ -119,11 +119,11 @@ func run() error {
 	cartHandler := handlers.NewCartHandler(cartStore)
 	mux.Handle("GET /cart", authOnly(cartHandler.List))
 	mux.Handle("PUT /cart/items/{productId}", authOnly(cartHandler.SetQuantity))
-	mux.Handle("DELETE /cart/items/{productId}", authOnly(cartHandler.Delete))
+	mux.Handle("DELETE /cart/items/{productId}", authOnly(cartHandler.Remove))
 
 	// ORDER ENDPOINTS
 	orderHandler := handlers.NewOrderHandler(orderStore)
-	mux.Handle("POST /orders/checkout", authOnly(orderHandler.CheckoutOrder))
+	mux.Handle("POST /orders/checkout", authOnly(orderHandler.Checkout))
 	mux.Handle("GET /orders", authOnly(orderHandler.List))
 	mux.Handle("GET /orders/{id}", authOnly(orderHandler.Get))
 	mux.Handle("POST /orders/{id}/pay", authOnly(orderHandler.Pay))

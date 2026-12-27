@@ -20,11 +20,11 @@ func NewOrderHandler(orders *store.OrderStore) *OrderHandler {
 	}
 }
 
-func (h *OrderHandler) CheckoutOrder(w http.ResponseWriter, r *http.Request) {
+func (h *OrderHandler) Checkout(w http.ResponseWriter, r *http.Request) {
 	// claim from context
 	claim, ok := middleware.ClaimsFrom(r.Context())
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "Unauthorized")
+		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	// 2. create order
@@ -71,7 +71,7 @@ func (h *OrderHandler) Get(w http.ResponseWriter, r *http.Request) {
 	claim, ok := middleware.ClaimsFrom(r.Context())
 
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "Unauthorized")
+		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	id := r.PathValue("id")
@@ -81,10 +81,10 @@ func (h *OrderHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	order, err := h.orders.GetById(r.Context(), id, claim.Subject)
+	order, err := h.orders.GetByID(r.Context(), id, claim.Subject)
 
 	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "not found")
+		writeError(w, http.StatusNotFound, "order not found")
 		return
 	}
 

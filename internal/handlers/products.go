@@ -98,7 +98,7 @@ func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// 2. not a valid UUID?        → 400
 	_, err := uuid.Parse(id)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid Product id")
+		writeError(w, http.StatusBadRequest, "invalid product id")
 		return
 	}
 
@@ -214,7 +214,7 @@ func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		slog.ErrorContext(r.Context(), "update product failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal server error")
+		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
@@ -242,7 +242,7 @@ func (h *ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		}
 		//      other error                 → log + 500
 		slog.ErrorContext(r.Context(), "delete product failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal server error")
+		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 

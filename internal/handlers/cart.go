@@ -99,7 +99,7 @@ func (h *CartHandler) SetQuantity(w http.ResponseWriter, r *http.Request) {
 
 }
 
-func (h *CartHandler) Delete(w http.ResponseWriter, r *http.Request) {
+func (h *CartHandler) Remove(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.ClaimsFrom(r.Context())
 
 	if !ok {

@@ -160,7 +160,7 @@ func (s *OrderStore) ListByUser(ctx context.Context, userID string) ([]Order, er
 	return orders, nil
 }
 
-func (s *OrderStore) GetById(ctx context.Context, orderID, userID string) (*Order, error) {
+func (s *OrderStore) GetByID(ctx context.Context, orderID, userID string) (*Order, error) {
 	row := s.db.QueryRowContext(ctx, `
 	SELECT id, user_id, status, total, created_at
 	FROM orders
