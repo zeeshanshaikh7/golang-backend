@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -10,6 +11,15 @@ import (
 	"github.com/zeeshanshaikh7/storefront/internal/httpx"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 )
+
+type productStore interface {
+	Create(ctx context.Context, p *store.Product) error
+	GetByID(ctx context.Context, id string) (*store.Product, error)
+	List(ctx context.Context, limit, offset int) ([]store.Product, error)
+	Count(ctx context.Context) (int, error)
+	Update(ctx context.Context, p *store.Product) error
+	Delete(ctx context.Context, id string) error
+}
 
 type productPage struct {
 	Items  []store.Product `json:"items"`
@@ -49,10 +59,10 @@ func (req createProductRequest) Validate() error {
 }
 
 type ProductHandler struct {
-	store *store.ProductStore
+	store productStore
 }
 
-func NewProductHandler(store *store.ProductStore) *ProductHandler {
+func NewProductHandler(store productStore) *ProductHandler {
 	return &ProductHandler{store: store}
 }
 
