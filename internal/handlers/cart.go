@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/zeeshanshaikh7/storefront/internal/httpx"
 	"github.com/zeeshanshaikh7/storefront/internal/middleware"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 )
@@ -27,7 +28,7 @@ func (h *CartHandler) List(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.ClaimsFrom(r.Context())
 
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "unauthorized")
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	userID := claims.Subject
@@ -36,7 +37,7 @@ func (h *CartHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		slog.ErrorContext(r.Context(), "list cart failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
@@ -45,7 +46,7 @@ func (h *CartHandler) List(w http.ResponseWriter, r *http.Request) {
 		total += item.Price * int64(item.Quantity)
 	}
 
-	writeJSON(w, http.StatusOK, cartResponse{
+	httpx.WriteJSON(w, http.StatusOK, cartResponse{
 		Items: items,
 		Total: total,
 	})
@@ -55,11 +56,11 @@ func (h *CartHandler) SetQuantity(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.ClaimsFrom(r.Context())
 
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "unauthorized")
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
-	productID, ok := pathUUID(w, r, "productId", "product")
+	productID, ok := httpx.PathUUID(w, r, "productId", "product")
 	if !ok {
 		return
 	}
@@ -71,24 +72,24 @@ func (h *CartHandler) SetQuantity(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		httpx.WriteError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
 
 	if req.Quantity < 1 {
-		writeError(w, http.StatusBadRequest, "quantity must be at least 1")
+		httpx.WriteError(w, http.StatusBadRequest, "quantity must be at least 1")
 		return
 	}
 
 	err := h.cartStore.SetQuantity(r.Context(), claims.Subject, productID, req.Quantity)
 	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "product not found")
+		httpx.WriteError(w, http.StatusNotFound, "product not found")
 		return
 	}
 
 	if err != nil {
 		slog.ErrorContext(r.Context(), "set cart quantity failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
@@ -100,11 +101,11 @@ func (h *CartHandler) Remove(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.ClaimsFrom(r.Context())
 
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "unauthorized")
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
-	productID, ok := pathUUID(w, r, "productId", "product")
+	productID, ok := httpx.PathUUID(w, r, "productId", "product")
 	if !ok {
 		return
 	}
@@ -112,13 +113,13 @@ func (h *CartHandler) Remove(w http.ResponseWriter, r *http.Request) {
 	err := h.cartStore.Remove(r.Context(), claims.Subject, productID)
 
 	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "item not in cart")
+		httpx.WriteError(w, http.StatusNotFound, "item not in cart")
 		return
 	}
 
 	if err != nil {
 		slog.ErrorContext(r.Context(), "remove cart item failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 

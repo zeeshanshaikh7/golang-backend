@@ -1,4 +1,4 @@
-package handlers
+package httpx
 
 import (
 	"encoding/json"
@@ -10,17 +10,17 @@ import (
 	"github.com/google/uuid"
 )
 
-func pathUUID(w http.ResponseWriter, r *http.Request, name, what string) (string, bool) {
+func PathUUID(w http.ResponseWriter, r *http.Request, name, what string) (string, bool) {
 	id := r.PathValue(name)
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid "+what+" id")
+		WriteError(w, http.StatusBadRequest, "invalid "+what+" id")
 		return "", false
 	}
 	return id, true
 }
 
-// writeJSON sends v as a JSON response with the given status code.
-func writeJSON(w http.ResponseWriter, status int, v any) {
+// WriteJSON sends v as a JSON response with the given status code.
+func WriteJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(v); err != nil {
@@ -29,11 +29,11 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 // writeError sends {"error": msg} with the given status code.
-func writeError(w http.ResponseWriter, status int, msg string) {
-	writeJSON(w, status, map[string]string{"error": msg})
+func WriteError(w http.ResponseWriter, status int, msg string) {
+	WriteJSON(w, status, map[string]string{"error": msg})
 }
 
-func parsePagination(r *http.Request) (limit, offset int, err error) {
+func ParsePagination(r *http.Request) (limit, offset int, err error) {
 	limit, offset = 20, 0
 	q := r.URL.Query()
 

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/zeeshanshaikh7/storefront/internal/httpx"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 )
 
@@ -61,13 +62,13 @@ func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	var req createProductRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		httpx.WriteError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
 
 	// 2. Validate.
 	if err := req.Validate(); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -82,16 +83,16 @@ func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// 4. Save it. Create fills in p.ID, p.IsActive and the timestamps.
 	if err := h.store.Create(r.Context(), &p); err != nil {
 		slog.ErrorContext(r.Context(), "create product failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error") // ...not to the client
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error") // ...not to the client
 		return
 	}
 
 	// 5. Respond 201 Created with the full product.
-	writeJSON(w, http.StatusCreated, p)
+	httpx.WriteJSON(w, http.StatusCreated, p)
 }
 
 func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathUUID(w, r, "id", "product")
+	id, ok := httpx.PathUUID(w, r, "id", "product")
 	if !ok {
 		return
 	}
@@ -102,23 +103,23 @@ func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
 	p, err := h.store.GetByID(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "product not found")
+			httpx.WriteError(w, http.StatusNotFound, "product not found")
 			return
 		}
 		slog.ErrorContext(r.Context(), "get product failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
 	// 4. success                  → 200 + product JSON
-	writeJSON(w, http.StatusOK, p)
+	httpx.WriteJSON(w, http.StatusOK, p)
 }
 
 func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
-	limit, offset, err := parsePagination(r)
+	limit, offset, err := httpx.ParsePagination(r)
 
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -126,18 +127,18 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		slog.ErrorContext(r.Context(), "list product failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
 	total, err := h.store.Count(r.Context())
 	if err != nil {
 		slog.ErrorContext(r.Context(), "count products failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
-	writeJSON(w, http.StatusOK, productPage{
+	httpx.WriteJSON(w, http.StatusOK, productPage{
 		Items:  products,
 		Limit:  limit,
 		Offset: offset,
@@ -146,7 +147,7 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathUUID(w, r, "id", "product")
+	id, ok := httpx.PathUUID(w, r, "id", "product")
 	if !ok {
 		return
 	}
@@ -156,7 +157,7 @@ func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	var req updateProductRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		httpx.WriteError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
 
@@ -164,11 +165,11 @@ func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 	p, err := h.store.GetByID(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "product not found")
+			httpx.WriteError(w, http.StatusNotFound, "product not found")
 			return
 		}
 		slog.ErrorContext(r.Context(), "load product for update failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
@@ -194,27 +195,27 @@ func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Stock:       p.Stock,
 	}
 	if err := check.Validate(); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	// 6. h.store.Update(r.Context(), p)     → 404 / 500
 	if err := h.store.Update(r.Context(), p); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "product not found")
+			httpx.WriteError(w, http.StatusNotFound, "product not found")
 			return
 		}
 		slog.ErrorContext(r.Context(), "update product failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
-	// 7. writeJSON(w, http.StatusOK, p)
-	writeJSON(w, http.StatusOK, p)
+	// 7. httpx.WriteJSON(w, http.StatusOK, p)
+	httpx.WriteJSON(w, http.StatusOK, p)
 }
 
 func (h *ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathUUID(w, r, "id", "product")
+	id, ok := httpx.PathUUID(w, r, "id", "product")
 	if !ok {
 		return
 	}
@@ -224,12 +225,12 @@ func (h *ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		//      store.ErrNotFound           → 404
 		if errors.Is(err, store.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "product not found")
+			httpx.WriteError(w, http.StatusNotFound, "product not found")
 			return
 		}
 		//      other error                 → log + 500
 		slog.ErrorContext(r.Context(), "delete product failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 

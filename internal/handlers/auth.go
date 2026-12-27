@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/zeeshanshaikh7/storefront/internal/auth"
+	"github.com/zeeshanshaikh7/storefront/internal/httpx"
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -73,7 +74,7 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 
 	var req signupRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		httpx.WriteError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
 
@@ -83,7 +84,7 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	req.LastName = strings.TrimSpace(req.LastName)
 
 	if err := req.validate(); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -92,7 +93,7 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "hash password failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
@@ -109,16 +110,16 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	//      other error         → log + 500
 	if err := h.users.Create(r.Context(), &u); err != nil {
 		if errors.Is(err, store.ErrEmailTaken) {
-			writeError(w, http.StatusConflict, store.ErrEmailTaken.Error())
+			httpx.WriteError(w, http.StatusConflict, store.ErrEmailTaken.Error())
 			return
 		}
 		slog.ErrorContext(r.Context(), "create user failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
-	// 6. writeJSON(w, http.StatusCreated, u)            (the hash is hidden by json:"-")
-	writeJSON(w, http.StatusCreated, u)
+	// 6. httpx.WriteJSON(w, http.StatusCreated, u)            (the hash is hidden by json:"-")
+	httpx.WriteJSON(w, http.StatusCreated, u)
 }
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
@@ -126,48 +127,48 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	var req loginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		httpx.WriteError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
 
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
 	if err := req.validate(); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	u, err := h.users.GetByEmail(r.Context(), req.Email)
 
 	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusUnauthorized, "invalid email or password")
+		httpx.WriteError(w, http.StatusUnauthorized, "invalid email or password")
 		return
 	}
 
 	if err != nil {
 		slog.ErrorContext(r.Context(), "load user failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
 	err = bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(req.Password))
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, "invalid email or password")
+		httpx.WriteError(w, http.StatusUnauthorized, "invalid email or password")
 		return
 	}
 
 	if !u.IsActive {
-		writeError(w, http.StatusForbidden, "account is disabled")
+		httpx.WriteError(w, http.StatusForbidden, "account is disabled")
 		return
 	}
 
 	token, err := auth.IssueToken(u.ID, u.Role, h.jwtSecret, h.tokenTTL)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "issue token failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"token": token,
 		"user":  u,
 	})
