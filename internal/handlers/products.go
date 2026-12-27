@@ -114,7 +114,14 @@ func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
-	products, err := h.store.List(r.Context())
+	limit, offset, err := parsePgination(r)
+
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	products, err := h.store.List(r.Context(), limit, offset)
 
 	if err != nil {
 		slog.ErrorContext(r.Context(), "list product failed", "err", err)

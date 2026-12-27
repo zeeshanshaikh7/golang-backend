@@ -56,8 +56,9 @@ func (s *ProductStore) GetByID(ctx context.Context, id string) (*Product, error)
 	return &p, nil
 }
 
-func (s *ProductStore) List(ctx context.Context) ([]Product, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name,description, price,stock,is_active,created_at,updated_at FROM products WHERE is_active = true ORDER BY created_at DESC`)
+func (s *ProductStore) List(ctx context.Context, limit, offset int) ([]Product, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name,description, price,stock,is_active,created_at,updated_at FROM products WHERE is_active = true ORDER BY created_at DESC, id
+	LIMIT $1 OFFSET $2`, limit, offset)
 
 	if err != nil {
 		return nil, fmt.Errorf("list products: %w", err)
