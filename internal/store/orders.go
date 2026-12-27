@@ -335,3 +335,34 @@ func (s *OrderStore) cancel(ctx context.Context, orderId string, ownerID *string
 
 	return &o, nil
 }
+
+func (s *OrderStore) ExpiredPendingIDs(ctx context.Context, cutoff time.Time, limit int) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `
+	SELECT id FROM orders
+		WHERE status = 'pending' AND created_at < $1
+		ORDER BY created_at
+		LIMIT $2`, cutoff, limit)
+
+	if err != nil {
+		return nil, fmt.Errorf("expired orders: %w", err)
+	}
+	defer rows.Close()
+
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("expired orders: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("expired orders: %w", err)
+	}
+	return ids, nil
+}
+
+// CancelExpired cancels an order only if it is still pending, and puts its stock back.
+func (s *OrderStore) CancelExpired(ctx context.Context, orderID string) (*Order, error) {
+	return s.cancel(ctx, orderID, nil, []string{"pending"})
+}

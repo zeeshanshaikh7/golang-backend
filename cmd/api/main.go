@@ -7,12 +7,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/zeeshanshaikh7/storefront/internal/config"
 	"github.com/zeeshanshaikh7/storefront/internal/db"
 	"github.com/zeeshanshaikh7/storefront/internal/middleware"
+	"github.com/zeeshanshaikh7/storefront/internal/store"
+	"github.com/zeeshanshaikh7/storefront/internal/worker"
 )
 
 func newLogger(env string) *slog.Logger {
@@ -56,6 +59,15 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
 
 	defer stop()
+
+	expirer := worker.NewOrderExpirer(store.NewOrderStore(conn), 30*time.Minute, time.Minute)
+	workerCtx, stopWorker := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	wg.Go(func() { expirer.Run(workerCtx) })
+	defer func() {
+		stopWorker() // tell the worker to stop
+		wg.Wait()    // and wait until it actually has
+	}()
 
 	mux := routes(conn, []byte(cfg.JWTSecret))
 
