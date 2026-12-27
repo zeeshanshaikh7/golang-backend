@@ -1,0 +1,35 @@
+# Local test stack: migrations + the API, using the Postgres running on your machine.
+#
+#   docker compose up --build      start everything (Ctrl+C to stop)
+#   docker compose down            stop and remove the containers
+#
+# Secrets come from your .env file, so none are written here:
+#   JWT_SECRET            same value the app already uses
+#   DOCKER_DATABASE_URL   your DATABASE_URL, but with host.docker.internal
+#                         instead of localhost (see .env)
+
+services:
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL:?set DOCKER_DATABASE_URL in .env}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  api:
+    build: .
+    environment:
+      PORT: "8080"
+      ENV: production
+      DATABASE_URL: ${DOCKER_DATABASE_URL:?set DOCKER_DATABASE_URL in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    ports:
+      # 8081 on your machine, so it can run next to your local `go run` on 8080.
+      - "8081:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully

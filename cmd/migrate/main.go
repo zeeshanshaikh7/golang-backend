@@ -19,12 +19,12 @@ func main() {
 		log.Fatal("Usage: make migrate <up | down>")
 	}
 
-	cfg, err := config.Load()
+	dbURL, err := config.DatabaseURL()
 	if err != nil {
 		log.Fatalf("config: %v", err)
 	}
 
-	m, err := migrate.New("file://migrations", cfg.DatabaseURL)
+	m, err := migrate.New("file://migrations", dbURL)
 
 	if err != nil {
 		log.Fatalf("migrations.new: %s", err)

@@ -52,3 +52,16 @@ func Load() (*Config, error) {
 		JWTSecret:   jwtSecret,
 	}, nil
 }
+
+// DatabaseURL loads only DATABASE_URL. It's for tools like cmd/migrate
+// that don't need the rest of the server's config.
+func DatabaseURL() (string, error) {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("load .env: %w", err)
+	}
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		return "", errors.New("DATABASE_URL is required")
+	}
+	return url, nil
+}
