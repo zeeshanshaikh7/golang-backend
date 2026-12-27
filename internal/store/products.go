@@ -121,3 +121,13 @@ func (s *ProductStore) Delete(ctx context.Context, id string) error {
 
 	return nil
 }
+
+func (s *ProductStore) Count(ctx context.Context) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT count(*) FROM products WHERE is_active = true`).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count products: %w", err)
+	}
+	return n, nil
+}

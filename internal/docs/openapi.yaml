@@ -104,15 +104,25 @@ paths:
   /products:
     get:
       tags: [products]
-      summary: List active products, newest first
+      summary: List active products, newest first, one page at a time
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: How many products to return (1 to 100, default 20)
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          required: false
+          description: How many products to skip (default 0)
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         "200":
-          description: Products (an empty array when there are none)
+          description: One page of products
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/Product" }
+              schema: { $ref: "#/components/schemas/ProductPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "500": { $ref: "#/components/responses/InternalError" }
     post:
       tags: [products]
@@ -516,6 +526,17 @@ components:
         is_active: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+
+    ProductPage:
+      type: object
+      properties:
+        items:
+          type: array
+          description: The products on this page (an empty array past the last page)
+          items: { $ref: "#/components/schemas/Product" }
+        limit: { type: integer, description: The page size actually used }
+        offset: { type: integer, description: How many products were skipped }
+        total: { type: integer, description: All active products, across every page }
 
     CreateProductRequest:
       type: object

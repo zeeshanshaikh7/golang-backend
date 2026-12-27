@@ -22,7 +22,7 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
-func parsePgination(r *http.Request) (limit, offset int, err error) {
+func parsePagination(r *http.Request) (limit, offset int, err error) {
 	limit, offset = 20, 0
 	q := r.URL.Query()
 

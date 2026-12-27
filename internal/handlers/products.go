@@ -11,6 +11,13 @@ import (
 	"github.com/zeeshanshaikh7/storefront/internal/store"
 )
 
+type productPage struct {
+	Items  []store.Product `json:"items"`
+	Limit  int             `json:"limit"`
+	Offset int             `json:"offset"`
+	Total  int             `json:"total"`
+}
+
 type createProductRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -114,7 +121,7 @@ func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
-	limit, offset, err := parsePgination(r)
+	limit, offset, err := parsePagination(r)
 
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -129,7 +136,19 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, products)
+	total, err := h.store.Count(r.Context())
+	if err != nil {
+		slog.ErrorContext(r.Context(), "count products failed", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, productPage{
+		Items:  products,
+		Limit:  limit,
+		Offset: offset,
+		Total:  total,
+	})
 }
 
 func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
